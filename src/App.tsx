@@ -1,0 +1,31 @@
+import { useState } from 'react';
+import { Bell, Camera, ChevronDown, CircleHelp, Image, MessageCircle, Moon, Plus, Search, Settings, ShieldCheck, Sun, Users, X } from 'lucide-react';
+import { isFirebaseConfigured } from './lib/firebase';
+
+type Page = 'chats' | 'friends' | 'profile' | 'settings';
+export default function App() {
+  const [page,setPage] = useState<Page>('chats');
+  const [theme,setTheme] = useState<'dark'|'light'>('dark');
+  const [notice,setNotice] = useState(true);
+  const [modal,setModal] = useState(false);
+  const [menu,setMenu] = useState(false);
+  const [search,setSearch] = useState('');
+  const titles:Record<Page,string> = {chats:'Messages',friends:'Friends',profile:'My profile',settings:'Settings'};
+  return <main className="app" data-theme={theme}>
+    <aside className="rail"><div className="logo">C<span>.</span></div><nav>
+      <button className={page==='chats'?'active':''} title="Messages" onClick={()=>setPage('chats')}><MessageCircle/></button>
+      <button className={page==='friends'?'active':''} title="Friends" onClick={()=>setPage('friends')}><Users/></button>
+      <button className={page==='profile'?'active':''} title="My profile" onClick={()=>setPage('profile')}><Camera/></button>
+      <button className={page==='settings'?'active':''} title="Settings" onClick={()=>setPage('settings')}><Settings/></button>
+    </nav><div className="rail-bottom"><button title="Toggle theme" onClick={()=>setTheme(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun/>:<Moon/>}</button><span className="avatar">Y</span></div></aside>
+    <section className="main">
+      <header><div><small>YOUR SPACE</small><h1>{titles[page]}</h1></div><div className="head-actions"><button className="bell"><Bell/></button><button className="account" onClick={()=>setMenu(!menu)}><span className="avatar">Y</span><span><b>Your profile</b><small>Account setup pending</small></span><ChevronDown size={15}/></button>{menu&&<div className="menu"><button onClick={()=>{setPage('profile');setMenu(false)}}>View profile</button><button onClick={()=>{setPage('settings');setMenu(false)}}>Preferences</button></div>}</div></header>
+      {notice&&<div className="notice"><ShieldCheck/><div><b>ChatBook foundation is being set up</b><p>{isFirebaseConfigured?'Firebase is connected. Account access is still required for live conversations.':'Connect Firebase and add account access before enabling real multi-user messaging.'}</p></div><button className="close" onClick={()=>setNotice(false)}><X/></button></div>}
+      {page==='chats'&&<div className="chat-layout"><section className="list-panel"><div className="list-title"><div><small>STAY CONNECTED</small><h2>All conversations</h2></div><button className="add" onClick={()=>setModal(true)}><Plus/></button></div><label className="search"><Search/><input placeholder="Search conversations" value={search} onChange={e=>setSearch(e.target.value)}/></label><div className="filters"><button className="selected">All</button><button>Unread</button><button>Groups</button></div><div className="empty-list"><div className="empty-icon"><MessageCircle/></div><b>Your conversations will appear here</b><p>Start a conversation once your account and friends are connected.</p><button className="outline" onClick={()=>setModal(true)}><Plus/> New conversation</button></div><footer><i/> Private space <span>·</span> Secure by design</footer></section><section className="message-panel"><div className="welcome-art"><div className="orbit"><MessageCircle/></div><small>A LITTLE CLOSER, EVERY DAY</small><h2>Your conversations<br/>start here.</h2><p>Choose a friend to message, or create a group for the people who matter.</p><button className="primary" onClick={()=>setModal(true)}><Plus/> Start a conversation</button></div><footer>CHATBOOK <span>Messages · Friends · Your profile</span></footer></section></div>}
+      {page==='friends'&&<section className="content-card"><div className="big-icon"><Users/></div><small>YOUR CIRCLE</small><h2>Friends, all in one place.</h2><p>Your friends list, requests, and people search will live here. Connect your account to start building your circle.</p><button className="outline" onClick={()=>setModal(true)}><Search/> Find people</button></section>}
+      {page==='profile'&&<section className="profile-page"><div className="cover"><button className="outline"><Image/> Add cover photo</button></div><div className="profile-card"><span className="avatar profile-avatar">Y</span><small>PERSONAL PROFILE</small><h2>Your name</h2><p>Your bio will appear here. Add a profile photo and tell people a little about yourself.</p><button className="outline"><Camera/> Edit profile</button><div className="gallery"><Image/><b>Your photo gallery</b><span>Photos you share will appear here</span></div></div></section>}
+      {page==='settings'&&<section className="content-card settings"><small>PREFERENCES</small><h2>Make ChatBook yours.</h2><div className="setting"><div><b>Appearance</b><p>Choose the look that feels right.</p></div><button className="outline" onClick={()=>setTheme(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun/>:<Moon/>}{theme==='dark'?'Light mode':'Dark mode'}</button></div><div className="setting"><div><b>Privacy & safety</b><p>Profile visibility, blocked accounts, and controls.</p></div><ShieldCheck/></div><div className="setting"><div><b>Notifications</b><p>Choose what you want to be notified about.</p></div><Bell/></div><div className="setting"><div><b>Help & support</b><p>Guidance for using ChatBook.</p></div><CircleHelp/></div></section>}
+    </section>
+    {modal&&<div className="backdrop" onClick={()=>setModal(false)}><section className="modal" onClick={e=>e.stopPropagation()}><button className="close modal-close" onClick={()=>setModal(false)}><X/></button><div className="big-icon"><MessageCircle/></div><small>NEW CONVERSATION</small><h2>Let's get talking.</h2><p>Account sign-in and friend discovery are the next setup steps. Once they are connected, you can start private and group conversations here.</p><div className="modal-status"><i/> Messaging services are being connected</div><button className="primary full" onClick={()=>setModal(false)}>Got it</button></section></div>}
+  </main>;
+}
