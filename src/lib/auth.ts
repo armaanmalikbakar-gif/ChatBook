@@ -7,7 +7,7 @@ import {
   type Unsubscribe,
   type User,
 } from 'firebase/auth';
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 
 function requireAuth() {
@@ -20,13 +20,15 @@ function requireAuth() {
 async function saveUserProfile(user: User, name?: string): Promise<void> {
   if (!db) throw new Error('Firebase Firestore is not configured.');
   const displayName = (name || user.displayName || user.email?.split('@')[0] || 'ChatBook user').trim();
-  await setDoc(doc(db, 'users', user.uid), {
+  const profileRef = doc(db, 'users', user.uid);
+  const existingProfile = await getDoc(profileRef);
+  await setDoc(profileRef, {
     uid: user.uid,
     displayName,
     email: user.email ?? '',
     photoURL: user.photoURL ?? '',
     updatedAt: serverTimestamp(),
-    createdAt: serverTimestamp(),
+    ...(existingProfile.exists() ? {} : { createdAt: serverTimestamp() }),
   }, { merge: true });
 }
 
