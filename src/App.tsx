@@ -8,6 +8,8 @@ import { registerWithEmail, signInWithEmail, signOutCurrentUser, subscribeToAuth
 
 type Page = 'chats' | 'friends' | 'profile' | 'settings';
 
+function displayNameFor(user: User): string { return user.displayName || user.email?.split('@')[0] || 'ChatBook user'; }
+
 function friendlyError(error: unknown): string {
   const code = typeof error === 'object' && error !== null && 'code' in error
     ? String((error as { code: unknown }).code)
@@ -101,6 +103,36 @@ export default function App() {
       setAuthReady(true);
     }
   }, []);
+
+
+  useEffect(() => {
+    if (!user) { setIncomingRequests([]); return; }
+    return subscribeToIncomingRequests(user.uid, setIncomingRequests, (error) => setSocialNotice(error.message));
+  }, [user]);
+
+  async function findPeople() {
+    if (!user) return;
+    setPeopleBusy(true);
+    setSocialNotice('');
+    try { setPeople(await searchPeople(peopleSearch, user.uid)); }
+    catch (error) { setSocialNotice(friendlyError(error)); }
+    finally { setPeopleBusy(false); }
+  }
+
+  async function requestFriend(person: PublicProfile) {
+    if (!user) return;
+    try {
+      await sendFriendRequest({ senderId: user.uid, senderName: displayNameFor(user), recipientId: person.uid, recipientName: person.displayName });
+      setSocialNotice('Friend request sent.');
+    } catch (error) { setSocialNotice(friendlyError(error)); }
+  }
+
+  async function answerRequest(requestId: string, response: 'accepted' | 'rejected') {
+    try {
+      await respondToFriendRequest(requestId, response);
+      setSocialNotice(response === 'accepted' ? 'Friend request accepted.' : 'Friend request declined.');
+    } catch (error) { setSocialNotice(friendlyError(error)); }
+  }
 
   if (!authReady) return <main className="auth-shell"><div className="auth-loading"><span className="auth-logo">C<span>.</span></span><p>Preparing your ChatBook…</p></div></main>;
   if (!user) return <><AuthScreen/>{authError&&<div className="auth-global-error">{authError}</div>}</>;
