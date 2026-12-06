@@ -5,6 +5,8 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  updateDoc,
+  doc,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { db } from './firebase';
@@ -78,6 +80,10 @@ export async function sendTextMessage(input: {
     senderId,
     text,
     createdAt: serverTimestamp(),
+  });
+  await updateDoc(doc(database, 'conversations', conversationId), {
+    lastMessage: text,
+    updatedAt: serverTimestamp(),
   });
 
   return result.id;
