@@ -1,31 +1,130 @@
-import { useState } from 'react';
-import { Bell, Camera, ChevronDown, CircleHelp, Image, MessageCircle, Moon, Plus, Search, Settings, ShieldCheck, Sun, Users, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
+import type { User } from 'firebase/auth';
+import { Bell, Camera, ChevronDown, CircleHelp, Image, LogOut, MessageCircle, Moon, Plus, Search, Settings, ShieldCheck, Sun, Users, X, Eye, EyeOff } from 'lucide-react';
 import { isFirebaseConfigured } from './lib/firebase';
+import { registerWithEmail, signInWithEmail, signOutCurrentUser, subscribeToAuth } from './lib/auth';
 
 type Page = 'chats' | 'friends' | 'profile' | 'settings';
+
+function friendlyError(error: unknown): string {
+  const code = typeof error === 'object' && error !== null && 'code' in error
+    ? String((error as { code: unknown }).code)
+    : '';
+  if (code.includes('email-already-in-use')) return 'This email already has an account. Try signing in.';
+  if (code.includes('invalid-email')) return 'Please enter a valid email address.';
+  if (code.includes('weak-password')) return 'Choose a password with at least 6 characters.';
+  if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) return 'Email or password is incorrect.';
+  if (code.includes('too-many-requests')) return 'Too many attempts. Please wait a little and try again.';
+  if (code.includes('network-request-failed')) return 'Network problem. Check your internet connection.';
+  return error instanceof Error ? error.message : 'Something went wrong. Please try again.';
+}
+
+function AuthScreen() {
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError('');
+    if (!isFirebaseConfigured) {
+      setError('Firebase app settings are not connected to this preview yet. Add the VITE_FIREBASE_* environment values before using account access.');
+      return;
+    }
+    setBusy(true);
+    try {
+      if (mode === 'register') {
+        await registerWithEmail({ name, email, password });
+      } else {
+        await signInWithEmail({ email, password });
+      }
+    } catch (err) {
+      setError(friendlyError(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <main className="auth-shell">
+    <section className="auth-card">
+      <div className="auth-brand"><span className="auth-logo">C<span>.</span></span><span>CHATBOOK</span></div>
+      <div className="auth-intro"><small>YOUR SPACE. YOUR PEOPLE.</small><h1>{mode === 'login' ? 'Welcome back.' : 'Create your space.'}</h1><p>{mode === 'login' ? 'Sign in to continue your conversations.' : 'Set up your account and start connecting.'}</p></div>
+      <div className="auth-tabs"><button className={mode === 'login' ? 'chosen' : ''} onClick={() => {setMode('login');setError('');}}>Sign in</button><button className={mode === 'register' ? 'chosen' : ''} onClick={() => {setMode('register');setError('');}}>Create account</button></div>
+      <form className="auth-form" onSubmit={submit}>
+        {mode === 'register' && <label>Your name<input autoComplete="name" value={name} onChange={e=>setName(e.target.value)} placeholder="Enter your name" maxLength={60} required/></label>}
+        <label>Email address<input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com" required/></label>
+        <label>Password<span className="password-wrap"><input type={showPassword?'text':'password'} autoComplete={mode==='login'?'current-password':'new-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 6 characters" minLength={6} required/><button type="button" aria-label={showPassword?'Hide password':'Show password'} onClick={()=>setShowPassword(!showPassword)}>{showPassword?<EyeOff/>:<Eye/>}</button></span></label>
+        {error && <div className="auth-error" role="alert">{error}</div>}
+        <button className="primary auth-submit" type="submit" disabled={busy}>{busy?'Please wait…':mode==='login'?'Sign in to ChatBook':'Create account'}</button>
+      </form>
+      <p className="auth-switch">{mode==='login'?'New to ChatBook?':'Already have an account?'} <button onClick={()=>{setMode(mode==='login'?'register':'login');setError('');}}>{mode==='login'?'Create an account':'Sign in'}</button></p>
+      <div className="auth-security"><ShieldCheck/><span>Email and password sign-in. No Google sign-in.</span></div>
+    </section>
+    <footer className="auth-footer">CHATBOOK <span>MESSAGES · FRIENDS · YOUR PROFILE</span></footer>
+  </main>;
+}
+
 export default function App() {
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(!isFirebaseConfigured);
   const [page,setPage] = useState<Page>('chats');
   const [theme,setTheme] = useState<'dark'|'light'>('dark');
   const [notice,setNotice] = useState(true);
   const [modal,setModal] = useState(false);
   const [menu,setMenu] = useState(false);
   const [search,setSearch] = useState('');
+  const [authError,setAuthError] = useState('');
+
+  useEffect(() => {
+    if (!isFirebaseConfigured) return;
+    try {
+      return subscribeToAuth((nextUser) => {
+        setUser(nextUser);
+        setAuthReady(true);
+      }, (error) => {
+        setAuthError(friendlyError(error));
+        setAuthReady(true);
+      });
+    } catch (error) {
+      setAuthError(friendlyError(error));
+      setAuthReady(true);
+    }
+  }, []);
+
+  if (!authReady) return <main className="auth-shell"><div className="auth-loading"><span className="auth-logo">C<span>.</span></span><p>Preparing your ChatBook…</p></div></main>;
+  if (!user) return <><AuthScreen/>{authError&&<div className="auth-global-error">{authError}</div>}</>;
+
+  const displayName = user.displayName || user.email?.split('@')[0] || 'Your profile';
+  const initials = displayName.slice(0,1).toUpperCase();
   const titles:Record<Page,string> = {chats:'Messages',friends:'Friends',profile:'My profile',settings:'Settings'};
+
+  async function logout() {
+    setAuthError('');
+    try { await signOutCurrentUser(); setMenu(false); }
+    catch (error) { setAuthError(friendlyError(error)); }
+  }
+
   return <main className="app" data-theme={theme}>
     <aside className="rail"><div className="logo">C<span>.</span></div><nav>
       <button className={page==='chats'?'active':''} title="Messages" onClick={()=>setPage('chats')}><MessageCircle/></button>
       <button className={page==='friends'?'active':''} title="Friends" onClick={()=>setPage('friends')}><Users/></button>
       <button className={page==='profile'?'active':''} title="My profile" onClick={()=>setPage('profile')}><Camera/></button>
       <button className={page==='settings'?'active':''} title="Settings" onClick={()=>setPage('settings')}><Settings/></button>
-    </nav><div className="rail-bottom"><button title="Toggle theme" onClick={()=>setTheme(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun/>:<Moon/>}</button><span className="avatar">Y</span></div></aside>
+    </nav><div className="rail-bottom"><button title="Toggle theme" onClick={()=>setTheme(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun/>:<Moon/>}</button><span className="avatar">{initials}</span></div></aside>
     <section className="main">
-      <header><div><small>YOUR SPACE</small><h1>{titles[page]}</h1></div><div className="head-actions"><button className="bell"><Bell/></button><button className="account" onClick={()=>setMenu(!menu)}><span className="avatar">Y</span><span><b>Your profile</b><small>Account setup pending</small></span><ChevronDown size={15}/></button>{menu&&<div className="menu"><button onClick={()=>{setPage('profile');setMenu(false)}}>View profile</button><button onClick={()=>{setPage('settings');setMenu(false)}}>Preferences</button></div>}</div></header>
-      {notice&&<div className="notice"><ShieldCheck/><div><b>ChatBook foundation is being set up</b><p>{isFirebaseConfigured?'Firebase is connected. Account access is still required for live conversations.':'Connect Firebase and add account access before enabling real multi-user messaging.'}</p></div><button className="close" onClick={()=>setNotice(false)}><X/></button></div>}
-      {page==='chats'&&<div className="chat-layout"><section className="list-panel"><div className="list-title"><div><small>STAY CONNECTED</small><h2>All conversations</h2></div><button className="add" onClick={()=>setModal(true)}><Plus/></button></div><label className="search"><Search/><input placeholder="Search conversations" value={search} onChange={e=>setSearch(e.target.value)}/></label><div className="filters"><button className="selected">All</button><button>Unread</button><button>Groups</button></div><div className="empty-list"><div className="empty-icon"><MessageCircle/></div><b>Your conversations will appear here</b><p>Start a conversation once your account and friends are connected.</p><button className="outline" onClick={()=>setModal(true)}><Plus/> New conversation</button></div><footer><i/> Private space <span>·</span> Secure by design</footer></section><section className="message-panel"><div className="welcome-art"><div className="orbit"><MessageCircle/></div><small>A LITTLE CLOSER, EVERY DAY</small><h2>Your conversations<br/>start here.</h2><p>Choose a friend to message, or create a group for the people who matter.</p><button className="primary" onClick={()=>setModal(true)}><Plus/> Start a conversation</button></div><footer>CHATBOOK <span>Messages · Friends · Your profile</span></footer></section></div>}
-      {page==='friends'&&<section className="content-card"><div className="big-icon"><Users/></div><small>YOUR CIRCLE</small><h2>Friends, all in one place.</h2><p>Your friends list, requests, and people search will live here. Connect your account to start building your circle.</p><button className="outline" onClick={()=>setModal(true)}><Search/> Find people</button></section>}
-      {page==='profile'&&<section className="profile-page"><div className="cover"><button className="outline"><Image/> Add cover photo</button></div><div className="profile-card"><span className="avatar profile-avatar">Y</span><small>PERSONAL PROFILE</small><h2>Your name</h2><p>Your bio will appear here. Add a profile photo and tell people a little about yourself.</p><button className="outline"><Camera/> Edit profile</button><div className="gallery"><Image/><b>Your photo gallery</b><span>Photos you share will appear here</span></div></div></section>}
-      {page==='settings'&&<section className="content-card settings"><small>PREFERENCES</small><h2>Make ChatBook yours.</h2><div className="setting"><div><b>Appearance</b><p>Choose the look that feels right.</p></div><button className="outline" onClick={()=>setTheme(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun/>:<Moon/>}{theme==='dark'?'Light mode':'Dark mode'}</button></div><div className="setting"><div><b>Privacy & safety</b><p>Profile visibility, blocked accounts, and controls.</p></div><ShieldCheck/></div><div className="setting"><div><b>Notifications</b><p>Choose what you want to be notified about.</p></div><Bell/></div><div className="setting"><div><b>Help & support</b><p>Guidance for using ChatBook.</p></div><CircleHelp/></div></section>}
+      <header><div><small>YOUR SPACE</small><h1>{titles[page]}</h1></div><div className="head-actions"><button className="bell" title="Notifications"><Bell/></button><button className="account" onClick={()=>setMenu(!menu)}><span className="avatar">{initials}</span><span><b>{displayName}</b><small>{user.email}</small></span><ChevronDown size={15}/></button>{menu&&<div className="menu"><button onClick={()=>{setPage('profile');setMenu(false)}}>View profile</button><button onClick={()=>{setPage('settings');setMenu(false)}}>Preferences</button><button onClick={logout}><LogOut size={14}/> Sign out</button></div>}</div></header>
+      {authError&&<div className="notice"><ShieldCheck/><div><b>Account notice</b><p>{authError}</p></div><button className="close" onClick={()=>setAuthError('')}><X/></button></div>}
+      {notice&&<div className="notice"><ShieldCheck/><div><b>You're signed in to ChatBook</b><p>Your account is connected. Messaging, friend discovery, and media features are being built next.</p></div><button className="close" onClick={()=>setNotice(false)}><X/></button></div>}
+      {page==='chats'&&<div className="chat-layout"><section className="list-panel"><div className="list-title"><div><small>STAY CONNECTED</small><h2>All conversations</h2></div><button className="add" onClick={()=>setModal(true)}><Plus/></button></div><label className="search"><Search/><input placeholder="Search conversations" value={search} onChange={e=>setSearch(e.target.value)}/></label><div className="filters"><button className="selected">All</button><button>Unread</button><button>Groups</button></div><div className="empty-list"><div className="empty-icon"><MessageCircle/></div><b>Your conversations will appear here</b><p>Start a conversation once your friends are connected.</p><button className="outline" onClick={()=>setModal(true)}><Plus/> New conversation</button></div><footer><i/> Private space <span>·</span> Secure by design</footer></section><section className="message-panel"><div className="welcome-art"><div className="orbit"><MessageCircle/></div><small>A LITTLE CLOSER, EVERY DAY</small><h2>Your conversations<br/>start here.</h2><p>Choose a friend to message, or create a group for the people who matter.</p><button className="primary" onClick={()=>setModal(true)}><Plus/> Start a conversation</button></div><footer>CHATBOOK <span>Messages · Friends · Your profile</span></footer></section></div>}
+      {page==='friends'&&<section className="content-card"><div className="big-icon"><Users/></div><small>YOUR CIRCLE</small><h2>Friends, all in one place.</h2><p>Your friends list, requests, and people search will live here. Connect with people to start building your circle.</p><button className="outline" onClick={()=>setModal(true)}><Search/> Find people</button></section>}
+      {page==='profile'&&<section className="profile-page"><div className="cover"><button className="outline"><Image/> Add cover photo</button></div><div className="profile-card"><span className="avatar profile-avatar">{initials}</span><small>PERSONAL PROFILE</small><h2>{displayName}</h2><p>{user.email}</p><button className="outline"><Camera/> Edit profile</button><div className="gallery"><Image/><b>Your photo gallery</b><span>Photos you share will appear here</span></div></div></section>}
+      {page==='settings'&&<section className="content-card settings"><small>PREFERENCES</small><h2>Make ChatBook yours.</h2><div className="setting"><div><b>Appearance</b><p>Choose the look that feels right.</p></div><button className="outline" onClick={()=>setTheme(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun/>:<Moon/>}{theme==='dark'?'Light mode':'Dark mode'}</button></div><div className="setting"><div><b>Account</b><p>{user.email}</p></div><button className="outline" onClick={logout}><LogOut/> Sign out</button></div><div className="setting"><div><b>Privacy & safety</b><p>Profile visibility, blocked accounts, and controls.</p></div><ShieldCheck/></div><div className="setting"><div><b>Notifications</b><p>Choose what you want to be notified about.</p></div><Bell/></div><div className="setting"><div><b>Help & support</b><p>Guidance for using ChatBook.</p></div><CircleHelp/></div></section>}
     </section>
-    {modal&&<div className="backdrop" onClick={()=>setModal(false)}><section className="modal" onClick={e=>e.stopPropagation()}><button className="close modal-close" onClick={()=>setModal(false)}><X/></button><div className="big-icon"><MessageCircle/></div><small>NEW CONVERSATION</small><h2>Let's get talking.</h2><p>Account sign-in and friend discovery are the next setup steps. Once they are connected, you can start private and group conversations here.</p><div className="modal-status"><i/> Messaging services are being connected</div><button className="primary full" onClick={()=>setModal(false)}>Got it</button></section></div>}
+    {modal&&<div className="backdrop" onClick={()=>setModal(false)}><section className="modal" onClick={e=>e.stopPropagation()}><button className="close modal-close" onClick={()=>setModal(false)}><X/></button><div className="big-icon"><MessageCircle/></div><small>NEW CONVERSATION</small><h2>Let's get talking.</h2><p>Your account is ready. Friend search and private/group messaging are the next features being connected.</p><div className="modal-status"><i/> Account connected</div><button className="primary full" onClick={()=>setModal(false)}>Got it</button></section></div>}
   </main>;
 }
