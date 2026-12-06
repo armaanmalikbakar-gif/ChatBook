@@ -106,17 +106,13 @@ export async function respondToFriendRequest(
       const memberIds = [requestData.senderId, requestData.recipientId].sort();
       const conversationId = 'dm_' + memberIds.join('_');
       const conversationRef = doc(database, 'conversations', conversationId);
-      const conversationSnapshot = await transaction.get(conversationRef);
-      if (!conversationSnapshot.exists()) {
-        transaction.set(conversationRef, {
-          memberIds,
-          type: 'direct',
-          createdBy: currentUserId,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-          lastMessage: '',
-        });
-      }
+      transaction.set(conversationRef, {
+        memberIds,
+        type: 'direct',
+        createdBy: currentUserId,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }, { merge: true });
     }
   });
 }
