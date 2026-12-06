@@ -6,6 +6,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   setDoc,
   startAt,
   endAt,
@@ -87,7 +88,61 @@ export function subscribeToIncomingRequests(
   );
 }
 
-export async function respondToFriendRequest(requestId: string, response: 'accepted' | 'rejected'): Promise<void> {
+export async function respondToFriendRequest(
+  requestId: string,
+  response: 'accepted' | 'rejected',
+  currentUserId: string,
+): Promise<void> {
   const database = requireDatabase();
-  await updateDoc(doc(database, 'friendRequests', requestId), { status: response });
+  const requestRef = doc(database, 'friendRequests', requestId);
+  await runTransaction(database, async (transaction) => {
+    const requestSnapshot = await transaction.get(requestRef);
+    if (!requestSnapshot.exists()) throw new Error('This friend request is no longer available.');
+    const requestData = requestSnapshot.data() as FriendRequest;
+    if (requestData.recipientId !== currentUserId || requestData.status !== 'pending') {
+      throw new Error('You cannot respond to this friend request.');
+    }
+    transaction.update(requestRef, { status: response });
+    if (response === 'accepted') {
+      const memberIds = [requestData.senderId, requestData.recipientId].sort();
+      const conversationId = 'dm_' + memberIds.join('_');
+      const conversationRef = doc(database, 'conversations', conversationId);
+      const conversationSnapshot = await transaction.get(conversationRef);
+      if (!conversationSnapshot.exists()) {
+        transaction.set(conversationRef, {
+          memberIds,
+          type: 'direct',
+          createdBy: currentUserId,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+          lastMessage: '',
+        });
+      }
+    }
+  });
 }
+
+export type ConversationSummary = {
+  id: string;
+  memberIds: string[];
+  type: 'direct' | 'group';
+  lastMessage?: string;
+  updatedAt?: unknown;
+};
+
+export function subscribeToConversations(
+  userId: string,
+  onConversations: (conversations: ConversationSummary[]) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  const database = requireDatabase();
+  return onSnapshot(
+    query(collection(database, 'conversations'), where('memberIds', 'array-contains', userId)),
+    (snapshot) => onConversations(snapshot.docs.map((item) => ({
+      id: item.id,
+      ...(item.data() as Omit<ConversationSummary, 'id'>),
+    }))),
+    (error) => onError?.(error),
+  );
+}
+
