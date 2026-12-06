@@ -1,6 +1,6 @@
 # ChatBook
 
-ChatBook is a standalone messaging and social-profile platform. The product direction is a premium grey-and-red interface with dark and light themes.
+ChatBook is a standalone messaging and social-profile platform with a premium grey-and-red interface and dark/light themes.
 
 ## Planned product areas
 
@@ -11,20 +11,27 @@ ChatBook is a standalone messaging and social-profile platform. The product dire
 - Personal profiles, cover photos, and photo galleries
 - Notifications, online/seen status, and privacy settings
 
-## Technology foundation
+## Technology
 
-- React + TypeScript + Vite for the web client
-- Firebase Firestore for real-time conversation data
+- React + TypeScript + Vite
+- Firebase Authentication (email/password)
+- Firebase Firestore for conversation data
 - Firebase Storage for user media
-- Firebase Authentication will be connected in a later phase, as requested
 
-## Run locally
+## Local setup
 
 1. Install Node.js (current LTS).
 2. Run `npm install`.
-3. Copy `.env.example` to `.env.local` and add your Firebase web-app configuration.
-4. Run `npm run dev`.
+3. Copy `.env.example` to `.env.local`.
+4. Fill in the Firebase web-app values in `.env.local`.
+5. Run `npm run dev`.
 
-## Current implementation status
+Never commit `.env.local` or private service-account credentials. The Firebase web configuration is used by the browser app; protect data with Firebase Authentication, Firestore rules, and Storage rules.
 
-This repository contains the initial application foundation and Firestore service layer. Login, production user identity, deployment, calling, notifications, and full media workflows are not yet connected. Real multi-user messaging must not be enabled until Firebase Authentication and the Firestore rules are configured and tested.
+## Current status
+
+- Email/password sign-in and account creation screens are implemented.
+- Authentication service functions are connected to the app UI.
+- Firebase runtime configuration still needs to be supplied through local or deployment environment variables.
+- Messaging, friend discovery, media upload, calls, and notifications are not complete or production-ready.
+- The repository includes a GitHub Actions workflow to type-check and build on pushes and pull requests.
