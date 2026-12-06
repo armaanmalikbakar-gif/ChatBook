@@ -42,9 +42,9 @@ export async function searchPeople(searchText: string, currentUserId: string): P
   const database = requireDatabase();
   const peopleQuery = query(
     collection(database, 'users'),
-    orderBy('displayName'),
-    startAt(term),
-    endAt(term + '\uf8ff'),
+    orderBy('searchName'),
+    startAt(term.toLowerCase()),
+    endAt(term.toLowerCase() + '\uf8ff'),
     limit(20),
   );
   const snapshot = await getDocs(peopleQuery);
