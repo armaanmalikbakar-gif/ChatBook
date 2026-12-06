@@ -10,9 +10,11 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if signedIn();
       allow create: if signedIn() && request.auth.uid == userId
-        && request.resource.data.uid == request.auth.uid;
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'searchName', 'photoURL', 'createdAt', 'updatedAt']);
       allow update: if signedIn() && request.auth.uid == userId
-        && request.resource.data.uid == resource.data.uid;
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'searchName', 'photoURL', 'updatedAt']);
       allow delete: if false;
     }
 
