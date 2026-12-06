@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import type { User } from 'firebase/auth';
 import { Bell, Camera, ChevronDown, CircleHelp, Image, LogOut, MessageCircle, Moon, Plus, Search, Settings, ShieldCheck, Sun, Users, X, Eye, EyeOff } from 'lucide-react';
 import { isFirebaseConfigured } from './lib/firebase';
+import { searchPeople, sendFriendRequest, subscribeToIncomingRequests, respondToFriendRequest, type FriendRequest, type PublicProfile } from './lib/social';
 import { registerWithEmail, signInWithEmail, signOutCurrentUser, subscribeToAuth } from './lib/auth';
 
 type Page = 'chats' | 'friends' | 'profile' | 'settings';
@@ -79,6 +80,11 @@ export default function App() {
   const [menu,setMenu] = useState(false);
   const [search,setSearch] = useState('');
   const [authError,setAuthError] = useState('');
+  const [peopleSearch,setPeopleSearch] = useState('');
+  const [people,setPeople] = useState<PublicProfile[]>([]);
+  const [incomingRequests,setIncomingRequests] = useState<FriendRequest[]>([]);
+  const [peopleBusy,setPeopleBusy] = useState(false);
+  const [socialNotice,setSocialNotice] = useState('');
 
   useEffect(() => {
     if (!isFirebaseConfigured) return;
