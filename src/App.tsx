@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import type { User } from 'firebase/auth';
 import { Bell, Camera, ChevronDown, CircleHelp, Image, LogOut, MessageCircle, Moon, Plus, Search, Settings, ShieldCheck, Sun, Users, X, Eye, EyeOff } from 'lucide-react';
 import { isFirebaseConfigured } from './lib/firebase';
-import { searchPeople, sendFriendRequest, subscribeToIncomingRequests, respondToFriendRequest, type FriendRequest, type PublicProfile } from './lib/social';
+import { searchPeople, sendFriendRequest, subscribeToIncomingRequests, respondToFriendRequest, type FriendRequest, type PublicProfile, type ConversationSummary, subscribeToConversations } from './lib/social';
 import { registerWithEmail, signInWithEmail, signOutCurrentUser, subscribeToAuth } from './lib/auth';
 
 type Page = 'chats' | 'friends' | 'profile' | 'settings';
@@ -85,6 +85,7 @@ export default function App() {
   const [peopleSearch,setPeopleSearch] = useState('');
   const [people,setPeople] = useState<PublicProfile[]>([]);
   const [incomingRequests,setIncomingRequests] = useState<FriendRequest[]>([]);
+  const [conversations,setConversations] = useState<ConversationSummary[]>([]);
   const [peopleBusy,setPeopleBusy] = useState(false);
   const [socialNotice,setSocialNotice] = useState('');
 
@@ -107,7 +108,9 @@ export default function App() {
 
   useEffect(() => {
     if (!user) { setIncomingRequests([]); return; }
-    return subscribeToIncomingRequests(user.uid, setIncomingRequests, (error) => setSocialNotice(error.message));
+    const stopRequests = subscribeToIncomingRequests(user.uid, setIncomingRequests, (error) => setSocialNotice(error.message));
+    const stopConversations = subscribeToConversations(user.uid, setConversations, (error) => setSocialNotice(error.message));
+    return () => { stopRequests(); stopConversations(); };
   }, [user]);
 
   async function findPeople() {
@@ -129,7 +132,8 @@ export default function App() {
 
   async function answerRequest(requestId: string, response: 'accepted' | 'rejected') {
     try {
-      await respondToFriendRequest(requestId, response);
+      if (!user) return;
+      await respondToFriendRequest(requestId, response, user.uid);
       setSocialNotice(response === 'accepted' ? 'Friend request accepted.' : 'Friend request declined.');
     } catch (error) { setSocialNotice(friendlyError(error)); }
   }
