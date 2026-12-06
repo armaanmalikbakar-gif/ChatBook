@@ -7,7 +7,8 @@ import {
   type Unsubscribe,
   type User,
 } from 'firebase/auth';
-import { auth } from './firebase';
+import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { auth, db } from './firebase';
 
 function requireAuth() {
   if (!auth) {
@@ -16,13 +17,35 @@ function requireAuth() {
   return auth;
 }
 
+async function saveUserProfile(user: User, name?: string): Promise<void> {
+  if (!db) throw new Error('Firebase Firestore is not configured.');
+  const displayName = (name || user.displayName || user.email?.split('@')[0] || 'ChatBook user').trim();
+  await setDoc(doc(db, 'users', user.uid), {
+    uid: user.uid,
+    displayName,
+    email: user.email ?? '',
+    photoURL: user.photoURL ?? '',
+    updatedAt: serverTimestamp(),
+    createdAt: serverTimestamp(),
+  }, { merge: true });
+}
+
 export function subscribeToAuth(
   onUser: (user: User | null) => void,
   onError?: (error: Error) => void,
 ): Unsubscribe {
   return onAuthStateChanged(
     requireAuth(),
-    onUser,
+    (user) => {
+      if (user) {
+        void saveUserProfile(user).then(() => onUser(user)).catch((error: unknown) => {
+          onError?.(error instanceof Error ? error : new Error('Could not load your profile.'));
+          onUser(user);
+        });
+      } else {
+        onUser(null);
+      }
+    },
     (error) => onError?.(error),
   );
 }
@@ -41,12 +64,9 @@ export async function registerWithEmail(input: {
     throw new Error('Name must be 60 characters or fewer.');
   }
 
-  const credential = await createUserWithEmailAndPassword(
-    requireAuth(),
-    email,
-    input.password,
-  );
+  const credential = await createUserWithEmailAndPassword(requireAuth(), email, input.password);
   await updateProfile(credential.user, { displayName: name });
+  await saveUserProfile(credential.user, name);
   return credential.user;
 }
 
@@ -59,11 +79,8 @@ export async function signInWithEmail(input: {
     throw new Error('Email and password are required.');
   }
 
-  const credential = await signInWithEmailAndPassword(
-    requireAuth(),
-    email,
-    input.password,
-  );
+  const credential = await signInWithEmailAndPassword(requireAuth(), email, input.password);
+  await saveUserProfile(credential.user);
   return credential.user;
 }
 
