@@ -25,6 +25,7 @@ async function saveUserProfile(user: User, name?: string): Promise<void> {
   await setDoc(profileRef, {
     uid: user.uid,
     displayName,
+    searchName: displayName.toLowerCase(),
     email: user.email ?? '',
     photoURL: user.photoURL ?? '',
     updatedAt: serverTimestamp(),
