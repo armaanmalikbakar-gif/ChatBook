@@ -5,7 +5,7 @@ import { Bell, Camera, ChevronDown, CircleHelp, Image, LogOut, MessageCircle, Mo
 import { isFirebaseConfigured } from './lib/firebase';
 import { sendTextMessage, subscribeToMessages, type ChatMessage } from './lib/chat';
 import { searchPeople, sendFriendRequest, subscribeToIncomingRequests, respondToFriendRequest, type FriendRequest, type PublicProfile, type ConversationSummary, subscribeToConversations } from './lib/social';
-import { registerWithEmail, signInWithEmail, signOutCurrentUser, subscribeToAuth } from './lib/auth';
+import { registerWithEmail, signInWithEmail, signOutCurrentUser, subscribeToAuth, updateCurrentProfile } from './lib/auth';
 
 type Page = 'chats' | 'friends' | 'profile' | 'settings';
 
@@ -93,6 +93,10 @@ export default function App() {
   const [messageBusy,setMessageBusy] = useState(false);
   const [peopleBusy,setPeopleBusy] = useState(false);
   const [socialNotice,setSocialNotice] = useState('');
+  const [profileEditor,setProfileEditor] = useState(false);
+  const [profileName,setProfileName] = useState('');
+  const [profileBusy,setProfileBusy] = useState(false);
+  const [profileNotice,setProfileNotice] = useState('');
 
   useEffect(() => {
     if (!isFirebaseConfigured) return;
@@ -167,6 +171,20 @@ export default function App() {
   const initials = displayName.slice(0,1).toUpperCase();
   const titles:Record<Page,string> = {chats:'Messages',friends:'Friends',profile:'My profile',settings:'Settings'};
 
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user) return;
+    const nextName = profileName.trim();
+    if (!nextName || nextName.length > 60) { setProfileNotice('Enter a name between 1 and 60 characters.'); return; }
+    setProfileBusy(true); setProfileNotice('');
+    try {
+      await updateCurrentProfile(user, nextName);
+      setProfileNotice('Your profile name has been updated.');
+      setProfileEditor(false);
+    } catch (error) { setProfileNotice(friendlyError(error)); }
+    finally { setProfileBusy(false); }
+  }
+
   async function logout() {
     setAuthError('');
     try { await signOutCurrentUser(); setMenu(false); }
@@ -192,9 +210,10 @@ export default function App() {
         {peopleSearch.trim().length>=2&&people.length===0&&!peopleBusy&&<p className="subtle">No search results yet. Try another name.</p>}
         <div className="requests-block"><h3>Friend requests <span>{incomingRequests.length}</span></h3>{incomingRequests.length===0?<p className="subtle">No pending requests.</p>:incomingRequests.map(request=><div className="person-row" key={request.id}><span className="avatar">{(request.senderName||'U').slice(0,1).toUpperCase()}</span><div><b>{request.senderName||'ChatBook user'}</b><small>Wants to connect</small></div><button className="primary" onClick={()=>void answerRequest(request.id,'accepted')}>Accept</button><button className="outline" onClick={()=>void answerRequest(request.id,'rejected')}>Decline</button></div>)}</div>
       </section>}
-      {page==='profile'&&<section className="profile-page"><div className="cover"><button className="outline"><Image/> Add cover photo</button></div><div className="profile-card"><span className="avatar profile-avatar">{initials}</span><small>PERSONAL PROFILE</small><h2>{displayName}</h2><p>{user.email}</p><button className="outline"><Camera/> Edit profile</button><div className="gallery"><Image/><b>Your photo gallery</b><span>Photos you share will appear here</span></div></div></section>}
+      {page==='profile'&&<section className="profile-page"><div className="cover"><button className="outline"><Image/> Add cover photo</button></div><div className="profile-card"><span className="avatar profile-avatar">{initials}</span><small>PERSONAL PROFILE</small><h2>{displayName}</h2><p>{user.email}</p><button className="outline" onClick={()=>{setProfileName(displayName);setProfileNotice('');setProfileEditor(true);}}><Camera/> Edit profile</button>{profileNotice&&<div className="social-notice" role="status">{profileNotice}</div>}<div className="gallery"><Image/><b>Your photo gallery</b><span>Photos you share will appear here</span></div></div></section>}
       {page==='settings'&&<section className="content-card settings"><small>PREFERENCES</small><h2>Make ChatBook yours.</h2><div className="setting"><div><b>Appearance</b><p>Choose the look that feels right.</p></div><button className="outline" onClick={()=>setTheme(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun/>:<Moon/>}{theme==='dark'?'Light mode':'Dark mode'}</button></div><div className="setting"><div><b>Account</b><p>{user.email}</p></div><button className="outline" onClick={logout}><LogOut/> Sign out</button></div><div className="setting"><div><b>Privacy & safety</b><p>Profile visibility, blocked accounts, and controls.</p></div><ShieldCheck/></div><div className="setting"><div><b>Notifications</b><p>Choose what you want to be notified about.</p></div><Bell/></div><div className="setting"><div><b>Help & support</b><p>Guidance for using ChatBook.</p></div><CircleHelp/></div></section>}
     </section>
+    {profileEditor&&<div className="backdrop" onClick={()=>setProfileEditor(false)}><section className="modal" onClick={e=>e.stopPropagation()}><button className="close modal-close" onClick={()=>setProfileEditor(false)}><X/></button><div className="big-icon"><Camera/></div><small>PROFILE SETTINGS</small><h2>Edit your profile</h2><p>Update the name shown to people on ChatBook.</p><form className="profile-edit-form" onSubmit={saveProfile}><label>Display name<input value={profileName} onChange={e=>setProfileName(e.target.value)} maxLength={60} required autoFocus/></label>{profileNotice&&<div className="social-notice" role="alert">{profileNotice}</div>}<button className="primary full" type="submit" disabled={profileBusy}>{profileBusy?'Saving…':'Save changes'}</button></form></section></div>}
     {modal&&<div className="backdrop" onClick={()=>setModal(false)}><section className="modal" onClick={e=>e.stopPropagation()}><button className="close modal-close" onClick={()=>setModal(false)}><X/></button><div className="big-icon"><MessageCircle/></div><small>NEW CONVERSATION</small><h2>Let's get talking.</h2><p>Your account is ready. Friend search and private/group messaging are the next features being connected.</p><div className="modal-status"><i/> Account connected</div><button className="primary full" onClick={()=>setModal(false)}>Got it</button></section></div>}
   </main>;
 }
