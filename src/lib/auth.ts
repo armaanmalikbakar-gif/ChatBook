@@ -7,8 +7,9 @@ import {
   type Unsubscribe,
   type User,
 } from 'firebase/auth';
-import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
-import { auth, db } from './firebase';
+import { arrayUnion, doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { auth, db, storage } from './firebase';
 
 function requireAuth() {
   if (!auth) {
@@ -100,4 +101,26 @@ export async function updateCurrentProfile(user: User, name: string): Promise<vo
     searchName: displayName.toLowerCase(),
     updatedAt: serverTimestamp(),
   });
+}
+
+export type ProfileMediaKind = 'avatar' | 'cover' | 'gallery';
+
+export async function uploadProfileMedia(user: User, kind: ProfileMediaKind, file: File): Promise<string> {
+  if (!db || !storage) throw new Error('Firebase Storage is not ready yet. Complete Storage setup in Firebase Console before uploading photos.');
+  if (!file.type.startsWith('image/')) throw new Error('Only image files are supported.');
+  if (file.size > 8 * 1024 * 1024) throw new Error('Image must be 8 MB or smaller.');
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80) || 'photo';
+  const fileRef = ref(storage, `user-media/${user.uid}/${kind}/${Date.now()}_${safeName}`);
+  await uploadBytes(fileRef, file, { contentType: file.type });
+  const url = await getDownloadURL(fileRef);
+  const profileRef = doc(db, 'users', user.uid);
+  if (kind === 'avatar') {
+    await updateProfile(user, { photoURL: url });
+    await updateDoc(profileRef, { photoURL: url, updatedAt: serverTimestamp() });
+  } else if (kind === 'cover') {
+    await updateDoc(profileRef, { coverURL: url, updatedAt: serverTimestamp() });
+  } else {
+    await updateDoc(profileRef, { galleryURLs: arrayUnion(url), updatedAt: serverTimestamp() });
+  }
+  return url;
 }
