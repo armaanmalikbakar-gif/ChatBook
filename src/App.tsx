@@ -5,7 +5,7 @@ import { Bell, Camera, ChevronDown, CircleHelp, Image, LogOut, MessageCircle, Mo
 import { isFirebaseConfigured } from './lib/firebase';
 import { sendTextMessage, subscribeToMessages, type ChatMessage } from './lib/chat';
 import { searchPeople, sendFriendRequest, subscribeToIncomingRequests, respondToFriendRequest, type FriendRequest, type PublicProfile, type ConversationSummary, subscribeToConversations } from './lib/social';
-import { registerWithEmail, signInWithEmail, signOutCurrentUser, subscribeToAuth, updateCurrentProfile, uploadProfileMedia, type ProfileMediaKind } from './lib/auth';
+import { registerWithEmail, signInWithEmail, signOutCurrentUser, subscribeToAuth, updateCurrentProfile, uploadProfileMedia, getProfileMedia, type ProfileMediaKind } from './lib/auth';
 
 type Page = 'chats' | 'friends' | 'profile' | 'settings';
 
@@ -126,6 +126,18 @@ export default function App() {
     return () => { stopRequests(); stopConversations(); };
   }, [user]);
 
+
+  useEffect(() => {
+    if (!user || page !== 'profile') return;
+    let active = true;
+    void getProfileMedia(user.uid).then(media => {
+      if (!active) return;
+      setProfilePhoto(media.photoURL || user.photoURL || '');
+      setCoverPhoto(media.coverURL);
+      setGalleryPhotos(media.galleryURLs);
+    }).catch(error => { if (active) setProfileNotice(friendlyError(error)); });
+    return () => { active = false; };
+  }, [user, page]);
 
   useEffect(() => {
     if (!user || !activeConversationId) { setMessages([]); return; }
