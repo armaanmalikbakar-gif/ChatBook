@@ -1,137 +1,96 @@
 import {
-  createUserWithEmailAndPassword,
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-  signOut,
-  updateProfile,
-  type Unsubscribe,
-  type User,
+  createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword,
+  signOut, updateProfile, type Unsubscribe, type User,
 } from 'firebase/auth';
-import { arrayUnion, doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
-import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
-import { auth, db, storage } from './firebase';
+import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { auth, db } from './firebase';
 
 function requireAuth() {
-  if (!auth) {
-    throw new Error('Firebase is not configured. Add the VITE_FIREBASE_* values to your local environment.');
-  }
+  if (!auth) throw new Error('Firebase is not configured. Add the VITE_FIREBASE_* values to your local environment.');
   return auth;
 }
-
 async function saveUserProfile(user: User, name?: string): Promise<void> {
   if (!db) throw new Error('Firebase Firestore is not configured.');
   const displayName = (name || user.displayName || user.email?.split('@')[0] || 'ChatBook user').trim();
   const profileRef = doc(db, 'users', user.uid);
   const existingProfile = await getDoc(profileRef);
   await setDoc(profileRef, {
-    uid: user.uid,
-    displayName,
-    searchName: displayName.toLowerCase(),
-    photoURL: user.photoURL ?? '',
-    updatedAt: serverTimestamp(),
-    ...(existingProfile.exists() ? {} : { createdAt: serverTimestamp() }),
+    uid: user.uid, displayName, searchName: displayName.toLowerCase(),
+    photoURL: user.photoURL || (existingProfile.exists() ? existingProfile.data().photoURL || '' : ''),
+    updatedAt: serverTimestamp(), ...(existingProfile.exists() ? {} : { createdAt: serverTimestamp() }),
   }, { merge: true });
 }
-
-export function subscribeToAuth(
-  onUser: (user: User | null) => void,
-  onError?: (error: Error) => void,
-): Unsubscribe {
-  return onAuthStateChanged(
-    requireAuth(),
-    (user) => {
-      if (user) {
-        void saveUserProfile(user).then(() => onUser(user)).catch((error: unknown) => {
-          onError?.(error instanceof Error ? error : new Error('Could not load your profile.'));
-          onUser(user);
-        });
-      } else {
-        onUser(null);
-      }
-    },
-    (error) => onError?.(error),
-  );
+export function subscribeToAuth(onUser: (user: User | null) => void, onError?: (error: Error) => void): Unsubscribe {
+  return onAuthStateChanged(requireAuth(), user => {
+    if (user) void saveUserProfile(user).then(() => onUser(user)).catch((error: unknown) => {
+      onError?.(error instanceof Error ? error : new Error('Could not load your profile.')); onUser(user);
+    });
+    else onUser(null);
+  }, error => onError?.(error));
 }
-
-export async function registerWithEmail(input: {
-  name: string;
-  email: string;
-  password: string;
-}): Promise<User> {
-  const name = input.name.trim();
-  const email = input.email.trim().toLowerCase();
-  if (!name || !email || !input.password) {
-    throw new Error('Name, email, and password are required.');
-  }
-  if (name.length > 60) {
-    throw new Error('Name must be 60 characters or fewer.');
-  }
-
+export async function registerWithEmail(input: { name: string; email: string; password: string }): Promise<User> {
+  const name = input.name.trim(), email = input.email.trim().toLowerCase();
+  if (!name || !email || !input.password) throw new Error('Name, email, and password are required.');
+  if (name.length > 60) throw new Error('Name must be 60 characters or fewer.');
   const credential = await createUserWithEmailAndPassword(requireAuth(), email, input.password);
-  await updateProfile(credential.user, { displayName: name });
-  await saveUserProfile(credential.user, name);
+  await updateProfile(credential.user, { displayName: name }); await saveUserProfile(credential.user, name);
   return credential.user;
 }
-
-export async function signInWithEmail(input: {
-  email: string;
-  password: string;
-}): Promise<User> {
+export async function signInWithEmail(input: { email: string; password: string }): Promise<User> {
   const email = input.email.trim().toLowerCase();
-  if (!email || !input.password) {
-    throw new Error('Email and password are required.');
-  }
-
+  if (!email || !input.password) throw new Error('Email and password are required.');
   const credential = await signInWithEmailAndPassword(requireAuth(), email, input.password);
-  await saveUserProfile(credential.user);
-  return credential.user;
+  await saveUserProfile(credential.user); return credential.user;
 }
-
-export async function signOutCurrentUser(): Promise<void> {
-  await signOut(requireAuth());
-}
-
+export async function signOutCurrentUser(): Promise<void> { await signOut(requireAuth()); }
 export async function updateCurrentProfile(user: User, name: string): Promise<void> {
   const displayName = name.trim();
   if (!displayName || displayName.length > 60) throw new Error('Name must be between 1 and 60 characters.');
   if (!db) throw new Error('Firebase Firestore is not configured.');
   await updateProfile(user, { displayName });
-  await updateDoc(doc(db, 'users', user.uid), {
-    displayName,
-    searchName: displayName.toLowerCase(),
-    updatedAt: serverTimestamp(),
-  });
+  await updateDoc(doc(db, 'users', user.uid), { displayName, searchName: displayName.toLowerCase(), updatedAt: serverTimestamp() });
 }
-
 export type ProfileMediaKind = 'avatar' | 'cover' | 'gallery';
-
-export async function uploadProfileMedia(user: User, kind: ProfileMediaKind, file: File): Promise<string> {
-  if (!db || !storage) throw new Error('Firebase Storage is not ready yet. Complete Storage setup in Firebase Console before uploading photos.');
+async function compressImage(file: File): Promise<string> {
   if (!file.type.startsWith('image/')) throw new Error('Only image files are supported.');
-  if (file.size > 8 * 1024 * 1024) throw new Error('Image must be 8 MB or smaller.');
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80) || 'photo';
-  const fileRef = ref(storage, `user-media/${user.uid}/${kind}/${Date.now()}_${safeName}`);
-  await uploadBytes(fileRef, file, { contentType: file.type });
-  const url = await getDownloadURL(fileRef);
-  const profileRef = doc(db, 'users', user.uid);
-  if (kind === 'avatar') {
-    await updateProfile(user, { photoURL: url });
-    await updateDoc(profileRef, { photoURL: url, updatedAt: serverTimestamp() });
-  } else if (kind === 'cover') {
-    await updateDoc(profileRef, { coverURL: url, updatedAt: serverTimestamp() });
-  } else {
-    await updateDoc(profileRef, { galleryURLs: arrayUnion(url), updatedAt: serverTimestamp() });
-  }
-  return url;
+  if (file.size > 15 * 1024 * 1024) throw new Error('Choose an image smaller than 15 MB.');
+  const image = await createImageBitmap(file);
+  const scale = Math.min(1, 1200 / Math.max(image.width, image.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(image.width * scale)); canvas.height = Math.max(1, Math.round(image.height * scale));
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('This browser could not prepare the image.');
+  context.drawImage(image, 0, 0, canvas.width, canvas.height); image.close();
+  let quality = 0.78, dataUrl = canvas.toDataURL('image/jpeg', quality);
+  while (dataUrl.length > 430000 && quality > 0.35) { quality -= 0.1; dataUrl = canvas.toDataURL('image/jpeg', quality); }
+  if (dataUrl.length > 480000) throw new Error('This image is too detailed. Please choose a smaller image.');
+  return dataUrl;
 }
-
+export async function uploadProfileMedia(user: User, kind: ProfileMediaKind, file: File): Promise<string> {
+  if (!db) throw new Error('Firebase Firestore is not configured.');
+  const dataUrl = await compressImage(file), mediaCollection = collection(db, 'users', user.uid, 'media');
+  const mediaId = kind === 'avatar' || kind === 'cover' ? kind : doc(mediaCollection).id;
+  await setDoc(doc(mediaCollection, mediaId), { kind, dataUrl, createdAt: serverTimestamp() });
+  if (kind === 'gallery') {
+    const snapshot = await getDocs(mediaCollection);
+    const gallery = snapshot.docs.filter(item => item.data().kind === 'gallery')
+      .sort((a, b) => (b.data().createdAt?.toMillis?.() ?? 0) - (a.data().createdAt?.toMillis?.() ?? 0));
+    await Promise.all(gallery.slice(12).map(item => deleteDoc(item.ref)));
+  }
+  if (kind === 'avatar') await updateDoc(doc(db, 'users', user.uid), { photoURL: dataUrl, updatedAt: serverTimestamp() });
+  return dataUrl;
+}
 export async function getProfileMedia(userId: string): Promise<{ photoURL: string; coverURL: string; galleryURLs: string[] }> {
   if (!db) throw new Error('Firebase Firestore is not configured.');
-  const snapshot = await getDoc(doc(db, 'users', userId));
-  const data = snapshot.exists() ? snapshot.data() : {};
-  return {
-    photoURL: typeof data.photoURL === 'string' ? data.photoURL : '',
-    coverURL: typeof data.coverURL === 'string' ? data.coverURL : '',
-    galleryURLs: Array.isArray(data.galleryURLs) ? data.galleryURLs.filter((url): url is string => typeof url === 'string') : [],
-  };
+  const snapshot = await getDocs(collection(db, 'users', userId, 'media'));
+  let photoURL = '', coverURL = '';
+  const gallery: { url: string; createdAt: number }[] = [];
+  snapshot.docs.forEach(item => {
+    const data = item.data(); if (typeof data.dataUrl !== 'string') return;
+    if (data.kind === 'avatar') photoURL = data.dataUrl;
+    else if (data.kind === 'cover') coverURL = data.dataUrl;
+    else if (data.kind === 'gallery') gallery.push({ url: data.dataUrl, createdAt: data.createdAt?.toMillis?.() ?? 0 });
+  });
+  gallery.sort((a, b) => b.createdAt - a.createdAt);
+  return { photoURL, coverURL, galleryURLs: gallery.map(item => item.url) };
 }
