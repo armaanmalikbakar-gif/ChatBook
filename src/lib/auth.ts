@@ -124,3 +124,14 @@ export async function uploadProfileMedia(user: User, kind: ProfileMediaKind, fil
   }
   return url;
 }
+
+export async function getProfileMedia(userId: string): Promise<{ photoURL: string; coverURL: string; galleryURLs: string[] }> {
+  if (!db) throw new Error('Firebase Firestore is not configured.');
+  const snapshot = await getDoc(doc(db, 'users', userId));
+  const data = snapshot.exists() ? snapshot.data() : {};
+  return {
+    photoURL: typeof data.photoURL === 'string' ? data.photoURL : '',
+    coverURL: typeof data.coverURL === 'string' ? data.coverURL : '',
+    galleryURLs: Array.isArray(data.galleryURLs) ? data.galleryURLs.filter((url): url is string => typeof url === 'string') : [],
+  };
+}
