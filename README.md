@@ -20,7 +20,6 @@ ChatBook is a standalone messaging and social-profile platform with a premium gr
 - Image, video, and voice-message upload UI.
 - Voice/video calling.
 - Online presence, read receipts, and push notifications.
-- Group conversations and group management.
 - Full privacy settings, blocking, and reporting tools.
 
 These features are not represented as complete or production-ready.
@@ -56,7 +55,7 @@ Before running **Deploy ChatBook** from GitHub Actions, add these repository Act
 - `VITE_FIREBASE_APP_ID`
 - `FIREBASE_SERVICE_ACCOUNT_CHATBOOK_794F3`
 
-The service-account JSON belongs only in the GitHub Actions secret. Do not paste it into chat or commit it to the repository. The service account needs permission to deploy Firebase Hosting, Firestore rules, and Storage rules.
+The service-account JSON belongs only in the GitHub Actions secret. Do not paste it into chat or commit it to the repository. The service account needs permission to deploy Firebase Hosting and Firestore rules. Firebase Storage is not used.
 
 ## Automated checks
 
