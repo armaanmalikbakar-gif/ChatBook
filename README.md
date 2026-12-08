@@ -11,7 +11,7 @@ ChatBook is a standalone messaging and social-profile platform with a premium gr
 - Accepting a friend request creates a private direct conversation.
 - Live conversation list and real-time text message updates.
 - Firestore rules restrict conversation and message access to conversation members.
-- Storage rules keep uploaded media private to its owner until sharing controls are implemented.
+- Profile photos, cover images, and gallery images are compressed in the browser and stored in owner-controlled Firestore media documents; Firebase Storage is not required.
 - Responsive layout with dark and light themes.
 
 ## Planned / not yet complete
@@ -20,7 +20,7 @@ ChatBook is a standalone messaging and social-profile platform with a premium gr
 - Image, video, and voice-message upload UI.
 - Voice/video calling.
 - Online presence, read receipts, and push notifications.
-- Profile editing, cover-photo upload, and gallery management.
+- Group conversations and group management.
 - Full privacy settings, blocking, and reporting tools.
 
 These features are not represented as complete or production-ready.
@@ -30,7 +30,7 @@ These features are not represented as complete or production-ready.
 - React + TypeScript + Vite
 - Firebase Authentication (email/password only)
 - Firebase Firestore
-- Firebase Storage
+- Firestore-backed profile media (no Storage bucket required)
 
 ## Local setup
 
