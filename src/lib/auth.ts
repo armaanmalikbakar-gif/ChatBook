@@ -7,7 +7,7 @@ import {
   type Unsubscribe,
   type User,
 } from 'firebase/auth';
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 
 function requireAuth() {
@@ -88,4 +88,16 @@ export async function signInWithEmail(input: {
 
 export async function signOutCurrentUser(): Promise<void> {
   await signOut(requireAuth());
+}
+
+export async function updateCurrentProfile(user: User, name: string): Promise<void> {
+  const displayName = name.trim();
+  if (!displayName || displayName.length > 60) throw new Error('Name must be between 1 and 60 characters.');
+  if (!db) throw new Error('Firebase Firestore is not configured.');
+  await updateProfile(user, { displayName });
+  await updateDoc(doc(db, 'users', user.uid), {
+    displayName,
+    searchName: displayName.toLowerCase(),
+    updatedAt: serverTimestamp(),
+  });
 }
