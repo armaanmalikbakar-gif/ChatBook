@@ -36,5 +36,5 @@ jobs:
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CHATBOOK_794F3 }}
 
-      - name: Deploy Hosting and Firebase security rules
-        run: npx firebase-tools deploy --only hosting,firestore:rules,storage --project chatbook-794f3 --non-interactive
+      - name: Deploy Hosting and Firestore security rules
+        run: npx firebase-tools deploy --only hosting,firestore:rules --project chatbook-794f3 --non-interactive
