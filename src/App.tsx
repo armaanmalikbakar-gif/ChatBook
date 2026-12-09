@@ -6,6 +6,7 @@ import { isFirebaseConfigured } from './lib/firebase';
 import { sendTextMessage, subscribeToMessages, type ChatMessage } from './lib/chat';
 import { searchPeople, sendFriendRequest, subscribeToIncomingRequests, respondToFriendRequest, type FriendRequest, type PublicProfile, type ConversationSummary, subscribeToConversations } from './lib/social';
 import { registerWithEmail, signInWithEmail, signOutCurrentUser, subscribeToAuth, updateCurrentProfile, uploadProfileMedia, getProfileMedia, type ProfileMediaKind } from './lib/auth';
+import { loadChatBookSettings, saveChatBookSettings, defaultSettings, type ChatBookSettings } from './lib/settings';
 
 type Page = 'chats' | 'friends' | 'profile' | 'settings';
 
@@ -101,6 +102,9 @@ export default function App() {
   const [coverPhoto,setCoverPhoto] = useState('');
   const [galleryPhotos,setGalleryPhotos] = useState<string[]>([]);
   const [mediaBusy,setMediaBusy] = useState<ProfileMediaKind | ''>('');
+  const [privacySettings,setPrivacySettings] = useState<ChatBookSettings>(defaultSettings);
+  const [settingsBusy,setSettingsBusy] = useState(false);
+  const [settingsNotice,setSettingsNotice] = useState('');
 
   useEffect(() => {
     if (!isFirebaseConfigured) return;
@@ -128,6 +132,14 @@ export default function App() {
 
 
   useEffect(() => {
+    if (!user || page !== 'settings') return;
+    let active = true;
+    void loadChatBookSettings(user.uid).then(value => { if (active) setPrivacySettings(value); })
+      .catch(error => { if (active) setSettingsNotice(friendlyError(error)); });
+    return () => { active = false; };
+  }, [user, page]);
+
+  useEffect(() => {
     if (!user || page !== 'profile') return;
     let active = true;
     void getProfileMedia(user.uid).then(media => {
@@ -153,6 +165,14 @@ export default function App() {
       setDraft('');
     } catch (error) { setSocialNotice(friendlyError(error)); }
     finally { setMessageBusy(false); }
+  }
+
+  async function updatePrivacySettings(next: ChatBookSettings) {
+    if (!user) return;
+    setSettingsBusy(true); setSettingsNotice('');
+    try { await saveChatBookSettings(user.uid, next); setPrivacySettings(next); setSettingsNotice('Your privacy settings have been saved.'); }
+    catch (error) { setSettingsNotice(friendlyError(error)); }
+    finally { setSettingsBusy(false); }
   }
 
   async function findPeople() {
