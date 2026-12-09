@@ -134,6 +134,11 @@ export default function App() {
 
 
   useEffect(() => {
+    if (!user) { setNotifications([]); return; }
+    return subscribeToNotifications(user.uid, setNotifications, error => setSocialNotice(error.message));
+  }, [user]);
+
+  useEffect(() => {
     if (!user || page !== 'settings') return;
     let active = true;
     void loadChatBookSettings(user.uid).then(value => { if (active) setPrivacySettings(value); })
