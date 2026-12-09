@@ -7,6 +7,7 @@ import {
   serverTimestamp,
   updateDoc,
   doc,
+  getDoc,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { db } from './firebase';
@@ -74,6 +75,10 @@ export async function sendTextMessage(input: {
   }
 
   const database = requireDatabase();
+  const conversationSnap = await getDoc(doc(database, 'conversations', conversationId));
+  if (!conversationSnap.exists()) throw new Error('Conversation not found.');
+  const members = (conversationSnap.data().memberIds ?? []) as string[];
+  if (!members.includes(senderId)) throw new Error('You are not a member of this conversation.');
   const messagesRef = collection(database, 'conversations', conversationId, 'messages');
   const result = await addDoc(messagesRef, {
     conversationId,
@@ -81,6 +86,11 @@ export async function sendTextMessage(input: {
     text,
     createdAt: serverTimestamp(),
   });
+  const senderSnap = await getDoc(doc(database, 'users', senderId));
+  const senderName = senderSnap.exists() ? String(senderSnap.data().displayName || 'ChatBook user') : 'ChatBook user';
+  await Promise.all(members.filter(uid => uid !== senderId).map(recipientId => addDoc(collection(database, 'notifications'), {
+    recipientId, senderId, senderName, conversationId, text: text.slice(0, 180), read: false, createdAt: serverTimestamp(),
+  })));
   await updateDoc(doc(database, 'conversations', conversationId), {
     lastMessage: text,
     updatedAt: serverTimestamp(),
