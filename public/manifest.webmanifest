@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "ChatBook",
+  "short_name": "ChatBook",
+  "description": "Private messages and your social profile in one place.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#171719",
+  "theme_color": "#171719",
+  "icons": [
+    {
+      "src": "/chatbook-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
