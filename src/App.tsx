@@ -13,6 +13,37 @@ type Page = 'chats' | 'friends' | 'profile' | 'settings';
 
 function displayNameFor(user: User): string { return user.displayName || user.email?.split('@')[0] || 'ChatBook user'; }
 
+declare const __CHATBOOK_BUILD__: string;
+
+function UpdateAvailableNotice() {
+  const [available, setAvailable] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const check = async () => {
+      try {
+        const response = await fetch('/version.json', { cache: 'no-store' });
+        if (!response.ok) return;
+        const release = await response.json() as { build?: string };
+        if (active && release.build && release.build !== __CHATBOOK_BUILD__) {
+          setAvailable(true);
+          setDismissed(false);
+        }
+      } catch { /* Offline users can continue using the current session. */ }
+    };
+    void check();
+    const interval = window.setInterval(() => { void check(); }, 60000);
+    const onVisible = () => { if (document.visibilityState === 'visible') void check(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { active = false; window.clearInterval(interval); document.removeEventListener('visibilitychange', onVisible); };
+  }, []);
+  if (!available || dismissed) return null;
+  return <div className="update-notice" role="status">
+    <div><b>ChatBook update available</b><span>A newer version is ready. Update to get the latest features and fixes.</span></div>
+    <button className="primary" onClick={() => window.location.reload()}>Update now</button>
+    <button className="update-later" onClick={() => setDismissed(true)}>Later</button>
+  </div>;
+}
 function friendlyError(error: unknown): string {
   const code = typeof error === 'object' && error !== null && 'code' in error
     ? String((error as { code: unknown }).code)
@@ -72,7 +103,7 @@ function AuthScreen() {
       <div className="auth-security"><ShieldCheck/><span>Email and password sign-in. No Google sign-in.</span></div>
     </section>
     <footer className="auth-footer">CHATBOOK <span>MESSAGES · FRIENDS · YOUR PROFILE</span></footer>
-  </main>;
+  </main></>;
 }
 
 export default function App() {
@@ -208,7 +239,7 @@ export default function App() {
   }
 
   if (!authReady) return <main className="auth-shell"><div className="auth-loading"><span className="auth-logo">C<span>.</span></span><p>Preparing your ChatBook…</p></div></main>;
-  if (!user) return <><AuthScreen/>{authError&&<div className="auth-global-error">{authError}</div>}</>;
+  if (!user) return <><AuthScreen/><UpdateAvailableNotice/>{authError&&<div className="auth-global-error">{authError}</div>}</>;
 
   const displayName = user.displayName || user.email?.split('@')[0] || 'Your profile';
   const initials = displayName.slice(0,1).toUpperCase();
@@ -263,7 +294,7 @@ export default function App() {
     catch (error) { setAuthError(friendlyError(error)); }
   }
 
-  return <main className="app" data-theme={theme}>
+  return <><UpdateAvailableNotice/><main className="app" data-theme={theme}>
     <aside className="rail"><div className="logo">C<span>.</span></div><nav>
       <button className={page==='chats'?'active':''} title="Messages" onClick={()=>setPage('chats')}><MessageCircle/></button>
       <button className={page==='friends'?'active':''} title="Friends" onClick={()=>setPage('friends')}><Users/></button>
