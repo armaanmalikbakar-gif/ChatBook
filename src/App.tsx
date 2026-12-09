@@ -103,7 +103,7 @@ function AuthScreen() {
       <div className="auth-security"><ShieldCheck/><span>Email and password sign-in. No Google sign-in.</span></div>
     </section>
     <footer className="auth-footer">CHATBOOK <span>MESSAGES · FRIENDS · YOUR PROFILE</span></footer>
-  </main></>;
+  </main>;
 }
 
 export default function App() {
