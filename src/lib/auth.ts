@@ -1,5 +1,5 @@
 import {
-  createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword,
+  browserLocalPersistence, createUserWithEmailAndPassword, onAuthStateChanged, setPersistence, signInWithEmailAndPassword,
   signOut, updateProfile, type Unsubscribe, type User,
 } from 'firebase/auth';
 import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
@@ -22,6 +22,12 @@ async function saveUserProfile(user: User, name?: string): Promise<void> {
     blockedUids: existingProfile.exists() && Array.isArray(existingProfile.data().blockedUids) ? existingProfile.data().blockedUids : [],
     updatedAt: serverTimestamp(), ...(existingProfile.exists() ? {} : { createdAt: serverTimestamp() }),
   }, { merge: true });
+  await setDoc(doc(db, 'peopleDirectory', user.uid), {
+    uid: user.uid, displayName, searchName: displayName.toLowerCase(),
+    photoURL: user.photoURL || (existingProfile.exists() ? existingProfile.data().photoURL || '' : ''),
+    allowFriendRequests: existingProfile.exists() ? existingProfile.data().allowFriendRequests !== false : true,
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
 }
 export function subscribeToAuth(onUser: (user: User | null) => void, onError?: (error: Error) => void): Unsubscribe {
   return onAuthStateChanged(requireAuth(), user => {
@@ -35,6 +41,7 @@ export async function registerWithEmail(input: { name: string; email: string; pa
   const name = input.name.trim(), email = input.email.trim().toLowerCase();
   if (!name || !email || !input.password) throw new Error('Name, email, and password are required.');
   if (name.length > 60) throw new Error('Name must be 60 characters or fewer.');
+  await setPersistence(requireAuth(), browserLocalPersistence);
   const credential = await createUserWithEmailAndPassword(requireAuth(), email, input.password);
   await updateProfile(credential.user, { displayName: name }); await saveUserProfile(credential.user, name);
   return credential.user;
@@ -42,6 +49,7 @@ export async function registerWithEmail(input: { name: string; email: string; pa
 export async function signInWithEmail(input: { email: string; password: string }): Promise<User> {
   const email = input.email.trim().toLowerCase();
   if (!email || !input.password) throw new Error('Email and password are required.');
+  await setPersistence(requireAuth(), browserLocalPersistence);
   const credential = await signInWithEmailAndPassword(requireAuth(), email, input.password);
   await saveUserProfile(credential.user); return credential.user;
 }
@@ -52,6 +60,7 @@ export async function updateCurrentProfile(user: User, name: string): Promise<vo
   if (!db) throw new Error('Firebase Firestore is not configured.');
   await updateProfile(user, { displayName });
   await updateDoc(doc(db, 'users', user.uid), { displayName, searchName: displayName.toLowerCase(), updatedAt: serverTimestamp() });
+  await setDoc(doc(db, 'peopleDirectory', user.uid), { uid: user.uid, displayName, searchName: displayName.toLowerCase(), updatedAt: serverTimestamp() }, { merge: true });
 }
 export type ProfileMediaKind = 'avatar' | 'cover' | 'gallery';
 async function compressImage(file: File): Promise<string> {
@@ -80,7 +89,10 @@ export async function uploadProfileMedia(user: User, kind: ProfileMediaKind, fil
       .sort((a, b) => (b.data().createdAt?.toMillis?.() ?? 0) - (a.data().createdAt?.toMillis?.() ?? 0));
     await Promise.all(gallery.slice(12).map(item => deleteDoc(item.ref)));
   }
-  if (kind === 'avatar') await updateDoc(doc(db, 'users', user.uid), { photoURL: dataUrl, updatedAt: serverTimestamp() });
+  if (kind === 'avatar') {
+    await updateDoc(doc(db, 'users', user.uid), { photoURL: dataUrl, updatedAt: serverTimestamp() });
+    await setDoc(doc(db, 'peopleDirectory', user.uid), { photoURL: dataUrl, updatedAt: serverTimestamp() }, { merge: true });
+  }
   return dataUrl;
 }
 export async function removeProfileMedia(user: User, kind: 'avatar' | 'cover'): Promise<void> {
@@ -89,6 +101,7 @@ export async function removeProfileMedia(user: User, kind: 'avatar' | 'cover'): 
   if (kind === 'avatar') {
     await updateDoc(doc(db, 'users', user.uid), { photoURL: '', updatedAt: serverTimestamp() });
     await updateProfile(user, { photoURL: null });
+    await setDoc(doc(db, 'peopleDirectory', user.uid), { photoURL: '', updatedAt: serverTimestamp() }, { merge: true });
   } else {
     await updateDoc(doc(db, 'users', user.uid), { coverURL: '', updatedAt: serverTimestamp() });
   }
