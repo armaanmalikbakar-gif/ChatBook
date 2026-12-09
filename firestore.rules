@@ -18,6 +18,20 @@ service cloud.firestore {
             : !get(/databases/$(database)/documents/users/$(members[0])).data.blockedUids.hasAny([sender])));
     }
 
+    match /peopleDirectory/{userId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.auth.uid == userId
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.displayName is string
+        && request.resource.data.searchName is string
+        && request.resource.data.allowFriendRequests is bool
+        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'searchName', 'photoURL', 'allowFriendRequests', 'updatedAt']);
+      allow update: if signedIn() && request.auth.uid == userId
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'searchName', 'photoURL', 'allowFriendRequests', 'updatedAt']);
+      allow delete: if false;
+    }
+
     match /users/{userId} {
       allow read: if signedIn()
         && (request.auth.uid == userId || resource.data.profileVisibility == 'public');
@@ -60,6 +74,7 @@ service cloud.firestore {
         && request.resource.data.senderId == request.auth.uid
         && request.resource.data.recipientId is string
         && request.resource.data.recipientId != request.auth.uid
+        && get(/databases/$(database)/documents/peopleDirectory/$(request.resource.data.recipientId)).data.allowFriendRequests == true
         && request.resource.data.read == false
         && request.resource.data.conversationId is string
         && request.auth.uid in get(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId)).data.memberIds
