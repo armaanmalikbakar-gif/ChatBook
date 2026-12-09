@@ -41,8 +41,7 @@ export async function searchPeople(searchText: string, currentUserId: string): P
   if (term.length < 2) return [];
   const database = requireDatabase();
   const peopleQuery = query(
-    collection(database, 'users'),
-    where('profileVisibility', '==', 'public'),
+    collection(database, 'peopleDirectory'),
     orderBy('searchName'),
     startAt(term.toLowerCase()),
     endAt(term.toLowerCase() + '\uf8ff'),
