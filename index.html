@@ -6,8 +6,19 @@
     <meta name="theme-color" content="#171719" />
     <meta name="description" content="ChatBook — messages and your social circle in one place." />
     <title>ChatBook</title>
+    <style>
+      *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#151517;font-family:Arial,sans-serif}
+      #root{position:relative;z-index:1;min-height:100vh}
+      #boot-screen{position:fixed;inset:0;z-index:0;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 0%,#392126,#171719 55%,#111113);color:#f5f3f4}
+      .boot-card{width:min(390px,100%);padding:30px 24px;text-align:center;background:#1d1d21;border:1px solid #393238;border-radius:20px}
+      .boot-logo{font-size:32px;font-weight:800;letter-spacing:-2px}.boot-logo span{color:#df414b}
+      .boot-card h1{font-size:23px;margin:20px 0 8px}.boot-card p{font-size:13px;line-height:1.6;color:#aaa4ad}
+      .boot-mark{width:28px;height:28px;margin:22px auto 0;border:3px solid #514047;border-top-color:#e45b64;border-radius:50%;animation:spin 1s linear infinite}
+      @keyframes spin{to{transform:rotate(360deg)}}
+    </style>
   </head>
   <body>
+    <div id="boot-screen"><div class="boot-card"><div class="boot-logo">C<span>.</span></div><h1>Welcome to ChatBook</h1><p>Your messages and your people, in one place.</p><div class="boot-mark"></div><p>Loading your space…</p></div></div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
