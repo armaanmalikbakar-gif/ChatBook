@@ -15,25 +15,45 @@
       .boot-logo{font-size:32px;font-weight:800;letter-spacing:-2px}.boot-logo span{color:#df414b}
       .boot-card h1{font-size:23px;margin:20px 0 8px}.boot-card p{font-size:13px;line-height:1.6;color:#aaa4ad}
       .boot-mark{width:28px;height:28px;margin:22px auto 0;border:3px solid #514047;border-top-color:#e45b64;border-radius:50%;animation:spin 1s linear infinite}
-      .boot-error{display:none;margin-top:18px;padding:12px;border-radius:10px;background:#382126;color:#ffd7da;font-size:13px;line-height:1.5}
+      .boot-error{display:none;margin-top:18px;padding:12px;border-radius:10px;background:#382126;color:#ffd7da;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
       .boot-error button{margin-top:12px;padding:10px 16px;border:0;border-radius:8px;background:#d9434c;color:white;font-weight:700}
       @keyframes spin{to{transform:rotate(360deg)}}
     </style>
   </head>
   <body>
-    <div id="boot-screen"><div class="boot-card"><div class="boot-logo">C<span>.</span></div><h1>Welcome to ChatBook</h1><p>Your messages and your people, in one place.</p><div class="boot-mark" id="boot-spinner"></div><p id="boot-message">Loading your space…</p><div class="boot-error" id="boot-error">ChatBook could not load its app files. Check your connection, then reload.<br/><button onclick="window.location.reload()">Reload ChatBook</button></div></div></div>
+    <div id="boot-screen"><div class="boot-card"><div class="boot-logo">C<span>.</span></div><h1>Welcome to ChatBook</h1><p>Your messages and your people, in one place.</p><div class="boot-mark" id="boot-spinner"></div><p id="boot-message">Loading your space…</p><div class="boot-error" id="boot-error"><span id="boot-error-text">ChatBook could not start.</span><br/><button onclick="window.location.reload()">Reload ChatBook</button></div></div></div>
     <div id="root"></div>
     <script>
+      function showBootError(message){
+        var spinner=document.getElementById('boot-spinner');
+        var label=document.getElementById('boot-message');
+        var error=document.getElementById('boot-error');
+        var detail=document.getElementById('boot-error-text');
+        if(spinner) spinner.style.display='none';
+        if(label) label.textContent='ChatBook could not start.';
+        if(detail) detail.textContent=message || 'The app files could not be loaded. Please reload.';
+        if(error) error.style.display='block';
+      }
+      window.addEventListener('error',function(event){ if(event && event.message) showBootError('App error: '+event.message); });
+      window.addEventListener('unhandledrejection',function(event){ showBootError('Startup error: '+String(event.reason && event.reason.message || event.reason || 'Unknown error')); });
       window.setTimeout(function(){
         var root=document.getElementById('root');
         var boot=document.getElementById('boot-screen');
-        if(root && boot && !root.hasChildNodes()){
-          document.getElementById('boot-spinner').style.display='none';
-          document.getElementById('boot-message').textContent='The app did not start.';
-          document.getElementById('boot-error').style.display='block';
-        }
+        if(root && boot && !root.hasChildNodes()) showBootError('The app did not start within 12 seconds. Check your connection and reload.');
       },12000);
     </script>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module">
+      import('./src/main.tsx').catch(function(error){
+        var message=error && error.message ? error.message : String(error || 'Unknown loading error');
+        var detail=document.getElementById('boot-error-text');
+        if(detail) detail.textContent='App module failed: '+message;
+        var spinner=document.getElementById('boot-spinner');
+        var label=document.getElementById('boot-message');
+        var box=document.getElementById('boot-error');
+        if(spinner) spinner.style.display='none';
+        if(label) label.textContent='ChatBook could not start.';
+        if(box) box.style.display='block';
+      });
+    </script>
   </body>
 </html>
