@@ -8,13 +8,13 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow read: if signedIn();
+      allow read: if signedIn() && (request.auth.uid == userId || resource.data.profileVisibility == 'public');
       allow create: if signedIn() && request.auth.uid == userId
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'searchName', 'photoURL', 'coverURL', 'galleryURLs', 'createdAt', 'updatedAt']);
+        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'searchName', 'photoURL', 'coverURL', 'galleryURLs', 'profileVisibility', 'allowFriendRequests', 'blockedUids', 'createdAt', 'updatedAt']);
       allow update: if signedIn() && request.auth.uid == userId
         && request.resource.data.uid == resource.data.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'searchName', 'photoURL', 'coverURL', 'galleryURLs', 'updatedAt']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'searchName', 'photoURL', 'coverURL', 'galleryURLs', 'profileVisibility', 'allowFriendRequests', 'blockedUids', 'updatedAt']);
       allow delete: if false;
     }
 
@@ -64,7 +64,7 @@ service cloud.firestore {
           && request.resource.data.conversationId == conversationId
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
-          && request.resource.data.text.size() <= 5000;
+          && request.resource.data.text.size() <= 5000\n          && !get(/databases/$(database)/documents/users/$(request.auth.uid)).data.blockedUids.hasAny(get(/databases/$(database)/documents/conversations/$(conversationId)).data.memberIds)\n          && !get(/databases/$(database)/documents/users/$(request.auth.uid)).data.blockedUids.hasAny(get(/databases/$(database)/documents/conversations/$(conversationId)).data.memberIds);
         allow update, delete: if false;
       }
     }
