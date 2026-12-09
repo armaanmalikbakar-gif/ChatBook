@@ -83,6 +83,16 @@ export async function uploadProfileMedia(user: User, kind: ProfileMediaKind, fil
   if (kind === 'avatar') await updateDoc(doc(db, 'users', user.uid), { photoURL: dataUrl, updatedAt: serverTimestamp() });
   return dataUrl;
 }
+export async function removeProfileMedia(user: User, kind: 'avatar' | 'cover'): Promise<void> {
+  if (!db) throw new Error('Firebase Firestore is not configured.');
+  await deleteDoc(doc(db, 'users', user.uid, 'media', kind));
+  if (kind === 'avatar') {
+    await updateDoc(doc(db, 'users', user.uid), { photoURL: '', updatedAt: serverTimestamp() });
+    await updateProfile(user, { photoURL: null });
+  } else {
+    await updateDoc(doc(db, 'users', user.uid), { coverURL: '', updatedAt: serverTimestamp() });
+  }
+}
 export async function getProfileMedia(userId: string): Promise<{ photoURL: string; coverURL: string; galleryURLs: string[] }> {
   if (!db) throw new Error('Firebase Firestore is not configured.');
   const snapshot = await getDocs(collection(db, 'users', userId, 'media'));
