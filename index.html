@@ -4,6 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#171719" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/chatbook-icon.svg" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="ChatBook" />
     <meta name="description" content="ChatBook — messages and your social circle in one place." />
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <title>ChatBook</title>
@@ -41,6 +46,15 @@
         var boot=document.getElementById('boot-screen');
         if(root && boot && !root.hasChildNodes()) showBootError('The app did not start within 12 seconds. Check your connection and reload.');
       },12000);
+    </script>
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("/sw.js").catch(function (error) {
+            console.warn("ChatBook app installation support unavailable:", error);
+          });
+        });
+      }
     </script>
     <script type="module">
       import('./src/main.tsx').catch(function(error){
