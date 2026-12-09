@@ -17,7 +17,10 @@ async function saveUserProfile(user: User, name?: string): Promise<void> {
   await setDoc(profileRef, {
     uid: user.uid, displayName, searchName: displayName.toLowerCase(),
     photoURL: user.photoURL || (existingProfile.exists() ? existingProfile.data().photoURL || '' : ''),
-    profileVisibility: existingProfile.exists() ? (existingProfile.data().profileVisibility || 'public') : 'public',\n    allowFriendRequests: existingProfile.exists() ? existingProfile.data().allowFriendRequests !== false : true,\n    blockedUids: existingProfile.exists() && Array.isArray(existingProfile.data().blockedUids) ? existingProfile.data().blockedUids : [],\n    updatedAt: serverTimestamp(), ...(existingProfile.exists() ? {} : { createdAt: serverTimestamp() }),
+    profileVisibility: existingProfile.exists() ? (existingProfile.data().profileVisibility || 'public') : 'public',
+    allowFriendRequests: existingProfile.exists() ? existingProfile.data().allowFriendRequests !== false : true,
+    blockedUids: existingProfile.exists() && Array.isArray(existingProfile.data().blockedUids) ? existingProfile.data().blockedUids : [],
+    updatedAt: serverTimestamp(), ...(existingProfile.exists() ? {} : { createdAt: serverTimestamp() }),
   }, { merge: true });
 }
 export function subscribeToAuth(onUser: (user: User | null) => void, onError?: (error: Error) => void): Unsubscribe {
