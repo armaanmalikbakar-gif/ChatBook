@@ -179,7 +179,7 @@ export default function App() {
     if (!user) return;
     setPeopleBusy(true);
     setSocialNotice('');
-    try { setPeople(await searchPeople(peopleSearch, user.uid)); }
+    try { setPeople((await searchPeople(peopleSearch, user.uid)).filter(person => !privacySettings.blockedUids.includes(person.uid))); }
     catch (error) { setSocialNotice(friendlyError(error)); }
     finally { setPeopleBusy(false); }
   }
