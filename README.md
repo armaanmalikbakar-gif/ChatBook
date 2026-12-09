@@ -60,3 +60,6 @@ The service-account JSON belongs only in the GitHub Actions secret. Do not paste
 ## Automated checks
 
 GitHub Actions runs TypeScript checks and a production build on pushes and pull requests to `main`.
+
+
+<!-- Trigger a fresh deployment after Firebase configuration secret updates. -->
