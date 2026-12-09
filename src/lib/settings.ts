@@ -1,4 +1,4 @@
-import { doc, getDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from './firebase';
 
 export type ChatBookSettings = {
@@ -30,6 +30,10 @@ export async function saveChatBookSettings(userId: string, settings: ChatBookSet
     profileVisibility: settings.profileVisibility,
     allowFriendRequests: settings.allowFriendRequests,
     blockedUids: settings.blockedUids,
-    updatedAt: new Date(),
+    updatedAt: serverTimestamp(),
   });
+  await setDoc(doc(db, 'peopleDirectory', userId), {
+    allowFriendRequests: settings.allowFriendRequests,
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
 }
