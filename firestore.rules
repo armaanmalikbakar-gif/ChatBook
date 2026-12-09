@@ -54,6 +54,19 @@ service cloud.firestore {
       allow delete: if signedIn() && request.auth.uid == userId;
     }
 
+    match /notifications/{notificationId} {
+      allow read, update: if signedIn() && resource.data.recipientId == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.recipientId is string
+        && request.resource.data.recipientId != request.auth.uid
+        && request.resource.data.read == false
+        && request.resource.data.conversationId is string
+        && request.auth.uid in get(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId)).data.memberIds
+        && request.resource.data.recipientId in get(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId)).data.memberIds;
+      allow delete: if signedIn() && resource.data.recipientId == request.auth.uid;
+    }
+
     match /friendRequests/{requestId} {
       allow read: if signedIn()
         && (resource.data.senderId == request.auth.uid
